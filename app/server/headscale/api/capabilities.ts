@@ -14,6 +14,9 @@
 import { gte, type ServerVersion } from "./server-version";
 
 export interface Capabilities {
+  /** The v2 device API can request and track a client update. */
+  readonly clientUpdates: boolean;
+
   /**
    * Pre-auth keys have stable IDs. `GET /api/v1/preauthkey` (no
    * user filter) returns every key in the system, and
@@ -67,6 +70,7 @@ export interface Capabilities {
 
 export function capabilitiesFor(version: ServerVersion): Capabilities {
   return {
+    clientUpdates: gte(version, "0.30.0"),
     preAuthKeysHaveStableIds: gte(version, "0.28.0"),
     nodeTagsAreFlat: gte(version, "0.28.0"),
     nodeOwnerIsImmutable: gte(version, "0.28.0"),

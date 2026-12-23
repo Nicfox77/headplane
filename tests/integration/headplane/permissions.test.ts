@@ -177,7 +177,13 @@ describe("route permissions", () => {
 
   test("a viewer only renames, expires and deletes their own untagged machine", async () => {
     const { act } = await nodeOwner("viewer", "viewer-own");
-    for (const intent of ["update_tags", "update_routes", "reassign", "toggle_expiry"]) {
+    for (const intent of [
+      "update_tags",
+      "update_routes",
+      "reassign",
+      "toggle_expiry",
+      "update_client",
+    ]) {
       expect(await act(intent), intent).toBe(403);
     }
 

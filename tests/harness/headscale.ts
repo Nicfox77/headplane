@@ -8,7 +8,7 @@ import { join } from "node:path";
 import tc from "testcontainers";
 import { stringify } from "yaml";
 
-import type { HeadscaleVersion } from "./versions";
+import { CLIENT_UPDATE_PREVIEW, type HeadscaleVersion } from "./versions";
 
 export const HARNESS_LABEL = "me.tale.headplane.harness";
 const ALIAS = "headscale";
@@ -171,6 +171,26 @@ export async function startHeadscale(options: {
     }),
     ...options.config,
   });
+  if (options.version === CLIENT_UPDATE_PREVIEW) {
+    // 0.30 rejects the old gRPC, TLS, DERP and update keys at startup.
+    for (const key of [
+      "grpc_listen_addr",
+      "disable_check_updates",
+      "ephemeral_node_inactivity_timeout",
+      "tls_cert_path",
+      "tls_key_path",
+    ]) {
+      Reflect.deleteProperty(config, key);
+    }
+    Reflect.deleteProperty(config.derp, "auto_update_enabled");
+    Reflect.deleteProperty(config.derp.server, "automatically_add_embedded_derp_region");
+    Object.assign(config, { check_updates: false });
+    if (tls) {
+      Object.assign(config, {
+        tls: { cert_path: listen.tls_cert_path, key_path: listen.tls_key_path },
+      });
+    }
+  }
   const dns = {
     ...(config.dns as object),
     extra_records_path: "/etc/headscale/extra-records.json",
@@ -217,12 +237,17 @@ export async function startHeadscale(options: {
   const { port, container } = await startOnFreePort();
 
   async function createApiKey() {
-    const result = await container.exec(["headscale", "apikeys", "create", "-o", "json"]);
+    const preview = options.version === CLIENT_UPDATE_PREVIEW;
+    const result = await container.exec(
+      preview
+        ? ["headscale", "api", "keys", "create"]
+        : ["headscale", "apikeys", "create", "-o", "json"],
+    );
     if (result.exitCode !== 0) {
       throw new Error(`headscale apikeys create failed:\n${result.output}`);
     }
 
-    return JSON.parse(result.stdout) as string;
+    return preview ? result.stdout.trim() : (JSON.parse(result.stdout) as string);
   }
 
   return {

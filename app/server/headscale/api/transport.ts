@@ -2,7 +2,7 @@
 //
 // Internal HTTP transport for talking to a Headscale server. Owns
 // the Undici agent (and any custom CA), the base URL, error
-// translation, and the distinction between authenticated `/api/v1`
+// translation, and the distinction between authenticated `/api`
 // calls and unauthenticated public endpoints (`/version`, `/health`).
 //
 // This module is intentionally not exported from the package; all
@@ -22,7 +22,7 @@ import { type HeadscaleAPIError, isApiError } from "./error-client";
 export interface TransportRequest {
   method: "GET" | "POST" | "PUT" | "DELETE" | "PATCH";
   /** API path without the `/api/` prefix (e.g. `v1/node`). */
-  path: `v1/${string}`;
+  path: `v1/${string}` | `v2/device/${string}/${"update-client" | "update-status"}`;
   apiKey: string;
   /** JSON request body for non-GET/DELETE requests. */
   body?: Record<string, unknown>;

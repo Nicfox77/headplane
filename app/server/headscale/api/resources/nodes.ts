@@ -19,6 +19,8 @@ export interface NodeApi {
   delete(id: string): Promise<void>;
   register(user: string, key: string): Promise<Machine>;
   approveRoutes(id: string, routes: string[]): Promise<void>;
+  updateClient(id: string): Promise<void>;
+  updateStatus(id: string): Promise<"updating" | "not-updating">;
   expire(id: string): Promise<void>;
   rename(id: string, newName: string): Promise<void>;
   setTags(id: string, tags: string[]): Promise<void>;
@@ -59,6 +61,24 @@ export function makeNodeApi(
         apiKey,
       });
       return normalize(node);
+    },
+    updateClient: async (id) => {
+      await transport.request({
+        method: "POST",
+        path: `v2/device/${encodeURIComponent(id)}/update-client`,
+        apiKey,
+      });
+    },
+    updateStatus: async (id) => {
+      const { status } = await transport.request<{ status: string }>({
+        method: "GET",
+        path: `v2/device/${encodeURIComponent(id)}/update-status`,
+        apiKey,
+      });
+      if (status !== "updating" && status !== "not-updating") {
+        throw new Error("Unexpected client update status");
+      }
+      return status;
     },
     delete: async (id) => {
       await transport.request({ method: "DELETE", path: `v1/node/${id}`, apiKey });

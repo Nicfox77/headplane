@@ -12,6 +12,7 @@ import { nodesResource } from "~/server/headscale/live-store";
 import { ActionError, createAction } from "~/server/web/actions";
 import { Capabilities } from "~/server/web/roles";
 import { invalid, list, ok } from "~/utils/form";
+import { isNoExpiry } from "~/utils/node-info";
 import { normalizeRegistrationKey } from "~/utils/register-key";
 
 import { machineName } from "./schemas";
@@ -97,6 +98,36 @@ export const machineAction = createAction({
         await api.nodes.expire(node.id);
         await refresh();
         return ok("Machine expired");
+      },
+    },
+    update_client: {
+      capability: Capabilities.write_machines,
+      fields: { node_id: v.pipe(v.string(), v.regex(/^[1-9]\d*$/, "Invalid machine ID.")) },
+      async handler(input, { api, capabilities, requireNode }) {
+        if (!capabilities.clientUpdates) {
+          throw new ActionError("Client updates need Headscale 0.30 or newer.");
+        }
+        const node = await requireNode(input.node_id);
+        if (!isNoExpiry(node.expiry) && new Date(node.expiry!).getTime() < Date.now()) {
+          throw new ActionError("Sign in on this machine again before requesting an update.");
+        }
+        if (!node.online) {
+          throw new ActionError("Connect this machine before requesting an update.");
+        }
+        if ((await api.nodes.updateStatus(node.id)) === "updating") {
+          throw new ActionError("A client update is already in progress.", 409);
+        }
+        try {
+          await api.nodes.updateClient(node.id);
+        } catch (error) {
+          if (isDataWithApiError(error) && error.data.statusCode === 404) {
+            throw new ActionError(
+              "The machine is unavailable or declined the update. Check that it supports remote updates and has auto-updates enabled.",
+            );
+          }
+          throw error;
+        }
+        return ok("Client update requested");
       },
     },
     toggle_expiry: {

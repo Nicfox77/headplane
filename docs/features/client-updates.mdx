@@ -1,0 +1,26 @@
+---
+title: Client updates
+description: Request a Tailscale update from a machine's details page.
+---
+
+import { versions } from "@/lib/versions";
+
+# Client updates
+
+Use Headscale {versions.headscale.clientUpdates} or newer and a role that can
+manage machines. The [Headplane Agent](/features/agent) can show the installed
+version, but the update request goes through Headscale.
+
+1. On a machine that supports Tailscale self-updates, enable automatic updates
+   with `tailscale set --auto-update`. This also allows the client to install
+   updates on its own.
+2. Open **Machines** and select a connected machine.
+3. Choose **Update client** and confirm the request. Tailscale may disconnect
+   briefly while the client restarts.
+
+Headscale can decline a request if the machine disconnects, does not support
+updates, or has active Tailscale SSH sessions. Check the client before retrying.
+
+Headplane checks the status every ten seconds while the page is open and an
+update is in progress. Headscale stops reporting an update when the version
+changes or after ten minutes. Check the installed version to confirm completion.

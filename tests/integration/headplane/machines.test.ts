@@ -215,6 +215,11 @@ describe.for(testedVersions())("machine owners and expiry on Headscale %s", (ver
     return app.call(machineAction, "/machines", { as: owner, form });
   }
 
+  test("older Headscale servers refuse client updates before contacting the machine", async () => {
+    const result = await machine({ intent: "update_client", node_id: "1" });
+    expect(formError(result)).toBe("Client updates need Headscale 0.30 or newer.");
+  });
+
   test(`moving a machine to another user ${ownersAreImmutable ? "is refused" : "changes its owner"}`, async () => {
     const node = await tailnet.node({ name: "handed-down", user: "alice@" });
     const bob = await tailnet.user("bob@");

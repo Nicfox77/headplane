@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
-import { data } from "react-router";
+import { useEffect, useMemo, useState } from "react";
+import { data, useRevalidator } from "react-router";
 
+import ActionDialog from "~/components/action-dialog";
 import Attribute from "~/components/attribute";
 import Button from "~/components/button";
 import Link from "~/components/link";
@@ -60,9 +61,12 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   }
 
   const agents = agentsFeature.state === "enabled" ? agentsFeature.value : undefined;
-  const [lookup, policyResult] = await Promise.allSettled([
+  const access = auth.nodeAccess(principal, node);
+  const canUpdate = access === "full" && headscale.capabilities.clientUpdates;
+  const [lookup, policyResult, updateResult] = await Promise.allSettled([
     agents?.lookup([node.nodeKey]),
     api.policy.get(),
+    canUpdate ? api.nodes.updateStatus(node.id) : undefined,
   ]);
   const stats = lookup.status === "fulfilled" ? lookup.value : undefined;
   const [enhancedNode] = mapNodes([node], stats);
@@ -73,7 +77,9 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const policy = policyResult.status === "fulfilled" ? policyResult.value.policy : undefined;
 
   return {
-    access: auth.nodeAccess(principal, node),
+    access,
+    updateStatus:
+      updateResult.status === "fulfilled" ? updateResult.value : ("unavailable" as const),
     agent: agentSync
       ? {
           syncedAt: agentSync.syncedAt?.toISOString() ?? null,
@@ -101,6 +107,7 @@ export const clientAction = toastClientAction;
 export default function Page({
   loaderData: {
     access,
+    updateStatus,
     node,
     tags,
     users,
@@ -114,6 +121,13 @@ export default function Page({
   },
 }: Route.ComponentProps) {
   const [showRouting, setShowRouting] = useState(false);
+
+  const { state, revalidate } = useRevalidator();
+  useEffect(() => {
+    if (updateStatus !== "updating" || state !== "idle") return;
+    const timer = setTimeout(() => void revalidate(), 10000);
+    return () => clearTimeout(timer);
+  }, [updateStatus, state, revalidate]);
 
   const uiTags = useMemo(() => {
     const tags = uiTagsForNode(node, agent?.nodeKey === node.nodeKey);
@@ -207,7 +221,28 @@ export default function Page({
           />
         </SettingList>
       </Section>
-      <Section description="Who owns this machine and what it runs." title="Machine">
+      <Section
+        description="Who owns this machine and what it runs."
+        title="Machine"
+        action={
+          updateStatus === "updating" ? (
+            <span role="status" className="text-muted text-sm">
+              Updating client…
+            </span>
+          ) : updateStatus === "unavailable" ? (
+            <span className="text-muted text-sm">Update status unavailable</span>
+          ) : updateStatus === "not-updating" && node.online && !node.expired ? (
+            <ActionDialog
+              title={`Update Tailscale on ${node.givenName}?`}
+              description="The machine must allow automatic updates. Updating Tailscale may briefly disconnect it and interrupt active sessions."
+              fields={{ node_id: node.id }}
+              intent="update_client"
+              submitLabel="Request update"
+              trigger={<Button>Update client</Button>}
+            />
+          ) : undefined
+        }
+      >
         <SettingList>
           <Attribute name="Owner" value={node.user ? getUserDisplayName(node.user) : "Tag-owned"} />
           <Attribute name="Machine name" value={node.givenName} />

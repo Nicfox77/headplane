@@ -1,7 +1,10 @@
 // The newest patch of every Headscale minor Headplane supports. CI runs one
 // job per version, listed in .github/workflows/build.yaml.
-export const HEADSCALE_VERSIONS = ["0.27.1", "0.28.0", "0.29.8"] as const;
-export type HeadscaleVersion = (typeof HEADSCALE_VERSIONS)[number];
+const STABLE_VERSIONS = ["0.27.1", "0.28.0", "0.29.8"] as const;
+export const CLIENT_UPDATE_PREVIEW = "0.30.0-beta.1";
+export type HeadscaleVersion = (typeof STABLE_VERSIONS)[number] | typeof CLIENT_UPDATE_PREVIEW;
+// Keep the preview out of the supported-version matrix and local default.
+export const HEADSCALE_VERSIONS: readonly HeadscaleVersion[] = STABLE_VERSIONS;
 export const LATEST_HEADSCALE = HEADSCALE_VERSIONS[HEADSCALE_VERSIONS.length - 1];
 
 export const TAILSCALE_IMAGE = "tailscale/tailscale:v1.104.1";
